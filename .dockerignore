@@ -1,38 +1,37 @@
-# Không copy những file này vào Docker image
-# Lý do: giảm context size, tăng security
-
-# Python
 __pycache__/
 *.pyc
 *.pyo
 *.pyd
 .Python
 *.egg-info/
+build/
+dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
 
-# Virtual environment
 venv/
 env/
 .venv/
 
-# IDE
 .vscode/
 .idea/
 *.swp
 
-# OS
 .DS_Store
 Thumbs.db
 
-# Secrets — QUAN TRỌNG: không bao giờ đưa .env vào image
 .env
 .env.*
 !.env.example
 
-# Git
 .git/
 .gitignore
+.dockerignore
 
-# Docs và test
+*.log
 *.md
+!README.md
 tests/
-docs/
+screenshots/
+06-lab-complete/.env

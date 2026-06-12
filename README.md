@@ -1,109 +1,120 @@
-# Day 12 — Deployment: Đưa Agent Lên Cloud
+# Day 12 Production AI Agent
 
-> **AICB-P1 · VinUniversity 2026**  
-> Repository thực hành đi kèm bài giảng Day 12.  
-> Mỗi phần có ví dụ **cơ bản** (hiểu concept) và **chuyên sâu** (production-ready).
+This repository contains the final Day 12 lab submission: a production-oriented FastAPI AI agent that uses a deterministic mock LLM, Redis-backed runtime state, API key authentication, rate limiting, budget protection, health checks, readiness checks, Docker, and Render deployment configuration.
 
----
+## Architecture
 
-## Cấu Trúc Project
+Client traffic goes to Nginx on host port `8000`, Nginx proxies to one or more stateless `agent` containers, and every agent instance stores conversation history, rate limit windows, and monthly budget counters in Redis.
 
-```
-day12_ha-tang-cloud_va_deployment/
-├── 01-localhost-vs-production/     # Section 1: Dev ≠ Production
-│   ├── develop/                      #   Agent "đúng kiểu localhost"
-│   └── production/                   #   12-Factor compliant agent
-│
-├── 02-docker/                      # Section 2: Containerization
-│   ├── develop/                      #   Dockerfile đơn giản
-│   └── production/                   #   Multi-stage + Docker Compose stack
-│
-├── 03-cloud-deployment/            # Section 3: Cloud Options
-│   ├── railway/                    #   Deploy Railway (< 5 phút)
-│   ├── render/                     #   Deploy Render + render.yaml
-│   └── production-cloud-run/         #   GCP Cloud Run + CI/CD
-│
-├── 04-api-gateway/                 # Section 4: Security
-│   ├── develop/                      #   API Key authentication
-│   └── production/                   #   JWT + Rate Limiting + Cost Guard
-│
-├── 05-scaling-reliability/         # Section 5: Scale & Reliability
-│   ├── develop/                      #   Health check + graceful shutdown
-│   └── production/                   #   Stateless + Redis + Nginx LB
-│
-├── 06-lab-complete/                # Lab 12: Production-ready agent
-│   └── (full project kết hợp tất cả)
-│
-└── utils/                          # Mock LLM dùng chung (không cần API key)
+```text
+Client -> Nginx -> FastAPI agent replicas -> Redis
 ```
 
----
+## Local Setup
 
-## 🚀 Bắt Đầu Nhanh
+Create a local `.env` from the template and set a non-production API key:
 
-**Muốn thử ngay?** → [QUICK_START.md](QUICK_START.md) (5 phút)
+```powershell
+Copy-Item .env.example .env
+```
 
-**Muốn học kỹ?** → [CODE_LAB.md](CODE_LAB.md) (3-4 giờ)
+Install dependencies into the existing virtual environment:
 
-## Cách Học
+```powershell
+.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
 
-| Bước | Làm gì |
-|------|--------|
-| 0 | **[Khuyến nghị]** Đọc [QUICK_START.md](QUICK_START.md) để thử nhanh |
-| 1 | Đọc [CODE_LAB.md](CODE_LAB.md) để hiểu chi tiết |
-| 2 | Chạy ví dụ **basic** trước — hiểu concept |
-| 3 | So sánh với ví dụ **advanced** — thấy sự khác biệt |
-| 4 | Tự làm Lab 06 từ đầu trước khi xem solution |
-| 5 | Tham khảo [QUICK_REFERENCE.md](QUICK_REFERENCE.md) khi cần |
-| 6 | Xem [TROUBLESHOOTING.md](TROUBLESHOOTING.md) khi gặp lỗi |
+Run with a local Redis available at `REDIS_URL`:
 
----
+```powershell
+.venv\Scripts\python.exe -m uvicorn app.main:app --host 0.0.0.0 --port 8000
+```
 
-## Yêu Cầu
+## Docker Compose
+
+Start the full local stack:
 
 ```bash
-python 3.11+
-docker & docker compose
+docker compose up --build
 ```
 
-Mỗi folder có `requirements.txt` riêng. Không cần API key thật — các ví dụ dùng **mock LLM** để chạy offline.
+Scale the stateless agent service behind Nginx:
 
----
+```bash
+docker compose up --build --scale agent=3
+```
 
-## Sections
+The public local entrypoint is `http://localhost:8000`.
 
-| # | Folder | Concept chính |
-|---|--------|--------------|
-| 1 | `01-localhost-vs-production` | Dev/prod gap, 12-factor, secrets |
-| 2 | `02-docker` | Dockerfile, multi-stage, docker-compose |
-| 3 | `03-cloud-deployment` | Railway, Render, Cloud Run |
-| 4 | `04-api-gateway` | Auth, rate limiting, cost protection |
-| 5 | `05-scaling-reliability` | Health check, stateless, rolling deploy |
-| 6 | `06-lab-complete` | **Full production agent** |
+## API Examples
 
----
+Health:
 
-## 📚 Lab Materials
+```bash
+curl http://localhost:8000/health
+```
 
-Chúng tôi đã chuẩn bị đầy đủ tài liệu hướng dẫn:
+Readiness:
 
-### Cho Sinh Viên
+```bash
+curl http://localhost:8000/ready
+```
 
-| Tài liệu | Mô tả | Thời gian |
-|----------|-------|-----------|
-| **[CODE_LAB.md](CODE_LAB.md)** | Hướng dẫn lab chi tiết từng bước | 3-4 giờ |
-| **[QUICK_REFERENCE.md](QUICK_REFERENCE.md)** | Cheat sheet các lệnh và patterns | Tra cứu |
-| **[TROUBLESHOOTING.md](TROUBLESHOOTING.md)** | Giải quyết lỗi thường gặp | Khi cần |
+Ask:
 
-### Cho Giảng Viên
+```bash
+curl -X POST http://localhost:8000/ask \
+  -H "X-API-Key: dev-secret-key" \
+  -H "Content-Type: application/json" \
+  -d '{"user_id":"alice","question":"My name is Alice"}'
+```
 
-| Tài liệu | Mô tả |
-|----------|-------|
-| **[INSTRUCTOR_GUIDE.md](INSTRUCTOR_GUIDE.md)** | Hướng dẫn chấm điểm và đánh giá |
+History check:
 
-### Cách Sử Dụng
+```bash
+curl -X POST http://localhost:8000/ask \
+  -H "X-API-Key: dev-secret-key" \
+  -H "Content-Type: application/json" \
+  -d '{"user_id":"alice","question":"What did I just say?"}'
+```
 
-1. **Trước lab:** Đọc [CODE_LAB.md](CODE_LAB.md) để hiểu tổng quan
-2. **Trong lab:** Làm theo từng Part, tham khảo [QUICK_REFERENCE.md](QUICK_REFERENCE.md)
-3. **Gặp lỗi:** Xem [TROUBLESHOOTING.md](TROUBLESHOOTING.md)
-4. **Sau lab:** Nộp Part 6 Final Project để chấm điểm
+Rate limit test:
+
+```bash
+for i in {1..15}; do
+  curl -i -X POST http://localhost:8000/ask \
+    -H "X-API-Key: dev-secret-key" \
+    -H "Content-Type: application/json" \
+    -d "{\"user_id\":\"rate-test\",\"question\":\"request $i\"}"
+  echo
+done
+```
+
+Self-test:
+
+```bash
+.venv\Scripts\python.exe scripts\self_test.py --base-url http://localhost:8000 --api-key dev-secret-key
+```
+
+## Configuration
+
+All application configuration comes from environment variables via Pydantic settings:
+
+- `PORT`
+- `REDIS_URL`
+- `AGENT_API_KEY`
+- `LOG_LEVEL`
+- `RATE_LIMIT_PER_MINUTE`
+- `MONTHLY_BUDGET_USD`
+- `ESTIMATED_COST_PER_REQUEST_USD`
+- `HISTORY_MAX_MESSAGES`
+- `HISTORY_TTL_SECONDS`
+- `LLM_MODEL`
+
+Do not commit `.env`. Commit only `.env.example`.
+
+## Deployment
+
+`render.yaml` defines a Render Blueprint with a Docker web service and Redis service. After pushing the repository to GitHub, create a new Render Blueprint from the repo and let Render generate `AGENT_API_KEY`.
+
+Use `DEPLOYMENT.md` to record the final public URL and screenshots after deployment.

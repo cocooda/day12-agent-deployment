@@ -181,7 +181,8 @@ cd ../production
 
 Build và so sánh:
 ```bash
-docker build -t my-agent:advanced .
+cd ../..
+docker build -f 02-docker/production/Dockerfile -t my-agent:advanced .
 docker images | grep my-agent
 ```
 

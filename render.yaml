@@ -1,0 +1,30 @@
+services:
+  - type: web
+    name: day12-production-agent
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: PORT
+        value: 8000
+      - key: REDIS_URL
+        fromService:
+          name: day12-agent-redis
+          type: redis
+          property: connectionString
+      - key: AGENT_API_KEY
+        generateValue: true
+      - key: LOG_LEVEL
+        value: INFO
+      - key: RATE_LIMIT_PER_MINUTE
+        value: 10
+      - key: MONTHLY_BUDGET_USD
+        value: 10.00
+      - key: ESTIMATED_COST_PER_REQUEST_USD
+        value: 0.01
+
+  - type: redis
+    name: day12-agent-redis
+    plan: free
+    maxmemoryPolicy: allkeys-lru
+    ipAllowList: []
